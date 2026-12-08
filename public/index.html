@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#174F84">
+  <script src="/frontend/staff-font-size.js"></script>
+  <script src="/frontend/sidebar-state.js"></script>
+  <title>ONAKAE · ระบบงานห้องยา</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/home/styles/tokens.css">
+  <link rel="stylesheet" href="/home/styles/base.css">
+  <link rel="stylesheet" href="/home/styles/layout.css">
+  <link rel="stylesheet" href="/home/styles/components.css">
+  <link rel="stylesheet" href="/home/login/login.css">
+  <link rel="stylesheet" href="/home/home_admin/dashboard/dashboard.css">
+  <link rel="stylesheet" href="/home/home_admin/queue_monitor/queue-monitor.css">
+  <link rel="stylesheet" href="/home/home_admin/manage_users/manage-users.css">
+  <link rel="stylesheet" href="/home/home_admin/settings/settings.css">
+  <link rel="stylesheet" href="/home/home_user/staff_panel/staff-panel.css">
+  <link rel="stylesheet" href="/home/styles/font-size-control.css">
+  <script src="/vendor/jsqr.js"></script>
+  <script src="/vendor/zxing-browser.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <div id="loginView" class="login-layout">
+    <section class="login-art">
+      <img src="/nakae.png" alt="" class="login-logo">
+      <div class="login-copy"><span class="eyebrow">AKAT HOSPITAL · PHARMACY</span><h1>ดูแลทุกคิว<br>ด้วยความใส่ใจ</h1><p>ระบบบริหารคิวและงานบริการเภสัชกรรม</p></div>
+      <div class="login-footer">ONAKAE · PHARMACY WORKSPACE</div>
+    </section>
+    <section class="login-panel">
+      <form id="loginForm" class="login-card">
+        <span class="eyebrow green">WORKSPACE ACCESS</span><h2>เข้าสู่ระบบ</h2><p class="muted">เลือกประเภทบัญชีเพื่อเข้าสู่ระบบ</p>
+        <label>ประเภทบัญชี<select name="loginType"><option value="hosxp">เจ้าหน้าที่ · บัญชี HOSxP</option><option value="app">บัญชีระบบ · admin/staff</option></select></label>
+        <label>ชื่อผู้ใช้<input name="username" autocomplete="username" required></label>
+        <label>รหัสผ่าน<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="button primary full" type="submit">เข้าสู่ระบบ <span>→</span></button>
+        <p id="loginError" class="form-error" aria-live="polite"></p>
+        <p class="login-help">กรุณาเชื่อมต่อเครือข่ายโรงพยาบาลเพื่อเข้าใช้ HOSxP</p>
+      </form>
+    </section>
+  </div>
+
+  <div id="appView" class="app-layout hidden">
+    <aside class="sidebar" id="staffSidebar">
+      <a class="brand" href="#dashboard"><span class="brand-mark">O</span><span><b>ONAKAE</b><small>PHARMACY WORKSPACE</small></span></a>
+      <div class="side-section">WORKSPACE</div>
+      <nav id="nav">
+        <a href="#dashboard" data-page="dashboard" class="nav-link active"><span class="nav-icon">▦</span>ภาพรวม<span class="nav-arrow">›</span></a>
+        <a href="#opd" data-page="opd" class="nav-link"><span class="nav-icon">◷</span>คิวผู้ป่วยนอก <span class="nav-count" id="opdCount">—</span></a>
+        <a href="#ipd" data-page="ipd" class="nav-link"><span class="nav-icon">▤</span>ผู้ป่วยใน</a>
+        <a href="#search" data-page="search" class="nav-link"><span class="nav-icon">⌕</span>ค้นหาผู้ป่วย</a>
+        <div class="side-section spaced">TOOLS</div>
+        <a href="#med-error" data-page="med-error" class="nav-link"><span class="nav-icon">＋</span>บันทึก Med Error</a>
+        <a href="/display.html" target="_blank" class="nav-link"><span class="nav-icon">▣</span>เปิดจอเรียกคิว <span class="external">↗</span></a>
+        <a href="#settings" data-page="settings" data-role="admin" class="nav-link hidden"><span class="nav-icon">⚙</span>ตั้งค่าจุดบริการ</a>
+        <a href="#admin-users" data-page="admin-users" data-role="admin" class="nav-link hidden"><span class="nav-icon">♙</span>จัดการผู้ใช้</a>
+      </nav>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-heading">
+          <button class="icon-button sidebar-toggle" id="sidebarToggleBtn" type="button" title="ซ่อนแถบเมนู" aria-label="ซ่อนแถบเมนู" aria-controls="staffSidebar" aria-expanded="true">☰</button>
+          <div><div class="crumb">AKAT HOSPITAL <span>/</span> <b id="pageCrumb">ภาพรวม</b></div><div class="today" id="todayText"></div></div>
+        </div>
+        <div class="top-actions">
+          <div class="staff-font-size-control" role="group" aria-label="ขนาดตัวอักษร">
+            <span class="staff-font-size-label">ตัวอักษร:</span>
+            <button class="staff-font-size-option" type="button" data-font-size-option="small" aria-pressed="false">เล็ก</button>
+            <button class="staff-font-size-option" type="button" data-font-size-option="medium" aria-pressed="true">กลาง</button>
+            <button class="staff-font-size-option" type="button" data-font-size-option="large" aria-pressed="false">ใหญ่</button>
+          </div>
+          <button class="icon-button" id="refreshBtn" type="button" title="รีเฟรชหน้าเว็บ" aria-label="รีเฟรชหน้าเว็บ">↻</button>
+          <div class="user-chip"><span class="avatar" id="userAvatar">น</span><span><b id="userName">ผู้ใช้</b><small id="userWorkstation">จุดบริการ</small></span></div>
+          <button class="text-button" id="logoutBtn">ออกจากระบบ</button>
+        </div>
+      </header>
+      <div class="page-content">
+        <section id="dashboardPage" class="page">
+          <div class="welcome-row"><div><span class="eyebrow green">PHARMACY OPERATIONS</span><h1>สวัสดี, <span id="welcomeName">ทีมงาน</span></h1><p class="muted">ภาพรวมการให้บริการ ณ วันนี้</p></div><button class="button primary" data-go="opd">ดูคิวผู้ป่วยนอก <span>→</span></button></div>
+          <div class="stat-grid"><article class="stat-card"><div class="stat-label">ผู้ป่วยนอกวันนี้ <span class="stat-icon mint">◷</span></div><div id="statOpd" class="stat-value">—</div><div class="stat-foot">รายการลงทะเบียนวันนี้</div></article><article class="stat-card"><div class="stat-label">คิวเสร็จสิ้นวันนี้ <span class="stat-icon mint">✓</span></div><div id="statCompleted" class="stat-value">0</div><div class="stat-foot">จ่ายยา/ให้บริการแล้ว</div></article><article class="stat-card"><div class="stat-label">ผู้ป่วยใน <span class="stat-icon blue">▤</span></div><div id="statIpd" class="stat-value">—</div><div class="stat-foot">กำลังรักษาในโรงพยาบาล</div></article></div>
+          <div class="dashboard-grid">
+            <section class="panel">
+              <div class="panel-heading"><div><h2>คิวผู้ป่วยนอกล่าสุด</h2><p>เลือกแถวเพื่อควบคุมคิว · สีสถานะแสดงความคืบหน้า</p></div><button class="link-button" data-go="opd">ดูทั้งหมด →</button></div>
+              <div id="dashboardQueue" class="queue-preview"><div class="loading">กำลังโหลดคิว...</div></div>
+            </section>
+            <section class="panel call-panel">
+              <div class="panel-heading"><div><h2>ควบคุมการเรียกคิว</h2><p>เลือกคิวจากรายการด้านซ้าย</p></div><span class="live-tag"><i></i> LIVE</span></div>
+              <div id="nextCallCard" class="next-call-empty"><span class="empty-ring">↗</span><b>ยังไม่มีคิวให้จัดการ</b><span>เลือกรายชื่อคิวจากรายการด้านซ้าย</span></div>
+              <div class="call-shortcut">
+                <div class="call-action-row"><button id="callSelectedBtn" class="button primary" type="button" data-queue-call-action disabled>เรียกคิว <span>↗</span></button><button id="callNextBtn" class="button next-queue" type="button" disabled>คิวต่อไป <span>→</span></button></div>
+                <div class="call-action-row"><button id="recallCallBtn" class="button secondary" type="button" disabled>เรียกซ้ำ (Recall)</button><button id="holdQueueBtn" class="button hold-queue" type="button" disabled>พักคิว</button></div>
+                <button id="completeQueueBtn" class="button complete-queue full" type="button" disabled>เสร็จ (จ่ายยาสำเร็จ) <span>✓</span></button>
+                <div class="voice-rate-control voice-rate-control-compact" data-voice-controls>
+                  <button class="tv-audio-toggle is-enabled" type="button" data-tv-audio-toggle aria-pressed="true">
+                    <span data-tv-audio-icon aria-hidden="true">🔊</span>
+                    <span data-tv-audio-label>เสียงประกาศ TV: เปิดอยู่</span>
+                  </button>
+                  <div class="voice-rate-actions">
+                    <button class="button secondary voice-rate-test" type="button" data-voice-rate-test>ทดสอบฟังเสียง</button>
+                  </div>
+                  <p data-voice-message class="voice-rate-message" aria-live="polite"></p>
+                </div>
+                <a href="/display.html" target="_blank" class="link-button center">เปิดจอแสดงผล ↗</a>
+              </div>
+            </section>
+          </div>
+          <section class="panel quick-panel"><div class="panel-heading"><div><h2>ค้นหาผู้ป่วย</h2><p>ค้นหาด้วย HN, ชื่อ, เลขคิว หรือ AN</p></div></div><form id="quickSearchForm" class="search-form"><span class="search-icon">⌕</span><input name="q" placeholder="พิมพ์คำค้นหา..." autocomplete="off"><button class="button dark" type="submit">ค้นหา</button></form><div id="quickResults" class="search-results"></div></section>
+        </section>
+
+        <section id="opdPage" class="page hidden"><div class="page-title-row"><div><span class="eyebrow green">TODAY'S SERVICE</span><h1>คิวผู้ป่วยนอก</h1><p class="muted">รายการผู้ป่วยลงทะเบียนวันนี้ เลือกชื่อเพื่อดูข้อมูลและจัดการคิว</p></div><button class="button secondary" data-action="refresh-opd">↻ รีเฟรชคิว</button></div><section class="panel hn-lookup-panel"><div class="panel-heading"><div><h2>ค้นหาคิวด้วย HN</h2><p>ค้นหาในคิวผู้ป่วยนอกและผู้ป่วยในที่กำลังรักษา</p></div></div><form id="hnLookupForm" class="hn-lookup-form"><label class="sr-only" for="hnLookupInput">ค้นหาด้วย HN</label><input id="hnLookupInput" name="hn" type="search" placeholder="ค้นหาด้วย HN เช่น 6701234..." autocomplete="off"><button class="button primary" type="submit">ค้นหา</button><button id="hnLookupClear" class="button secondary" type="button" hidden>ล้าง</button><button id="openQrScannerBtn" class="button secondary qr-open-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Zm8 2.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"></path></svg>สแกน QR</button></form><div id="hnLookupResults" class="hn-lookup-results" aria-live="polite"></div></section><div class="panel"><div class="table-tools"><div class="filter-search"><span>⌕</span><input id="opdFilter" placeholder="กรองชื่อ, HN หรือเลขคิว"></div><span class="result-total" id="opdTotal">0 รายการ</span></div><div class="table-wrap"><table><thead><tr><th>คิว</th><th>ผู้ป่วย</th><th>HN</th><th>เวลา</th><th>สถานะ</th><th></th></tr></thead><tbody id="opdRows"><tr><td colspan="6" class="loading">กำลังโหลดคิว...</td></tr></tbody></table></div></div></section>
+
+        <section id="ipdPage" class="page hidden"><div class="page-title-row"><div><span class="eyebrow green">INPATIENT SERVICE</span><h1>ผู้ป่วยใน</h1><p class="muted">ผู้ป่วยที่ยังพักรักษาในโรงพยาบาล</p></div><button class="button secondary" data-action="refresh-ipd">↻ รีเฟรช</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>AN</th><th>ผู้ป่วย</th><th>HN</th><th>หอผู้ป่วย</th><th>วันที่รับไว้</th><th></th></tr></thead><tbody id="ipdRows"><tr><td colspan="6" class="loading">กำลังโหลด...</td></tr></tbody></table></div></div></section>
+
+        <section id="searchPage" class="page hidden"><div class="page-title-row"><div><span class="eyebrow green">PATIENT LOOKUP</span><h1>ค้นหาผู้ป่วย</h1><p class="muted">ค้นหาด้วย HN, ชื่อ-นามสกุล, เลขคิววันนี้ หรือ AN</p></div></div><div class="panel"><form id="patientSearchForm" class="search-form large-search"><span class="search-icon">⌕</span><input name="q" placeholder="กรอกข้อมูลผู้ป่วยที่ต้องการค้นหา" autocomplete="off" required><button class="button primary" type="submit">ค้นหา</button></form><div id="patientResults" class="patient-results"><div class="quiet-empty">ค้นหาอย่างน้อย 2 ตัวอักษร</div></div></div></section>
+
+        <section id="med-errorPage" class="page hidden"><div class="page-title-row"><div><span class="eyebrow green">PATIENT SAFETY</span><h1>บันทึก Med Error</h1><p class="muted">บันทึกเหตุการณ์เพื่อทบทวนและพัฒนาความปลอดภัยด้านยา</p></div></div><form id="medErrorForm" class="panel form-panel"><div class="form-section-title"><span class="step-num">01</span><div><b>รายละเอียดเหตุการณ์</b><small>ข้อมูลพื้นฐานของเหตุการณ์</small></div></div><div class="form-grid"><label>วันที่เกิดเหตุ <input name="date" type="date" required></label><label>หน่วยงาน<select name="department" required><option value="OPD">OPD</option><option value="IPD">IPD</option><option value="PCU">รพ.สต.</option></select></label><label>ประเภทเหตุการณ์<select name="event" id="medEventType" required><option value="">เลือกประเภท</option><option value="1">Prescribing Error · การสั่งยา</option><option value="2">Pre-dispensing Error · ก่อนจ่ายยา</option><option value="3">Dispensing Error · กระบวนการจ่ายยา</option><option value="4">Administration Error · การบริหารยา</option></select></label><label>รายละเอียดประเภท<select name="detail" id="medEventDetail" required><option value="">เลือกประเภทเหตุการณ์ก่อน</option></select></label><label>ระดับความรุนแรง<select name="level"><option value="">เลือกระดับ</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option><option value="E">E</option><option value="F">F</option><option value="G">G</option><option value="H">H</option><option value="I">I</option></select></label><label>ยาที่เกี่ยวข้อง 1<input name="drug1" list="medDrugSuggestions" maxlength="255"></label><label>ยาที่เกี่ยวข้อง 2<input name="drug2" list="medDrugSuggestions" maxlength="255"></label><datalist id="medDrugSuggestions"></datalist><label class="span-two">รายละเอียดเหตุการณ์ / การแก้ไข<textarea name="solution" rows="3" maxlength="255" placeholder="ระบุรายละเอียดเหตุการณ์และการแก้ไข"></textarea></label></div><div class="form-actions"><span class="muted">ผู้บันทึก: <b id="medErrorReporter">—</b></span><button class="button primary" type="submit">บันทึกเหตุการณ์ <span>→</span></button></div><p id="medErrorMessage" class="form-message" aria-live="polite"></p></form></section>
+
+        <section id="settingsPage" class="page hidden">
+          <div class="page-title-row"><div><span class="eyebrow green">WORKSTATION</span><h1>ตั้งค่าจุดบริการ</h1><p class="muted">ตั้งค่าช่องรับยา (ไม่บังคับ) และการแสดงผลสำหรับจุดบริการนี้</p></div></div>
+          <form id="settingsForm" class="panel form-panel">
+            <div class="form-section-title"><span class="step-num">⚙</span><div><b>ข้อมูลจุดบริการ</b><small>ใช้กำหนดจุดบริการและช่องรับยาสำหรับเรียกคิว</small></div></div>
+            <div class="form-grid settings-grid">
+              <label>ชื่อเครื่อง<input name="workstation" readonly></label>
+              <label>ช่องรับยาประจำจุดนี้ (ไม่บังคับ)<input name="channel" maxlength="2" placeholder="เช่น 1"></label>
+              <label class="toggle-field span-two"><span><b>เปิดใช้จอแสดงผล</b><small>แสดงชื่อผู้ป่วยและช่องรับยาบนจอ TV</small></span><input name="displayscreen" type="checkbox"></label>
+            </div>
+            <div class="form-actions"><a class="link-button" href="/display.html" target="_blank">ดูตัวอย่างจอเรียกคิว ↗</a><button class="button primary" type="submit">บันทึกการตั้งค่า</button></div>
+            <p id="settingsMessage" class="form-message" aria-live="polite"></p>
+          </form>
+          <div class="notice"><b>หมายเหตุ</b><span>ค่าจุดบริการและการเชื่อมต่อระบบขึ้นกับการตั้งค่าของผู้ดูแลระบบ</span></div>
+        </section>
+      <section id="admin-usersPage" class="page hidden" data-role="admin">
+        <div class="page-title-row"><div><span class="eyebrow green">ACCESS CONTROL</span><h1>จัดการผู้ใช้</h1><p class="muted">สร้างบัญชีและกำหนดสิทธิ์ admin/staff</p></div><button class="button secondary" type="button" data-action="refresh-users">↻ โหลดใหม่</button></div>
+        <form id="adminUserCreateForm" class="panel form-panel admin-user-create">
+          <div class="form-section-title"><span class="step-num">＋</span><div><b>เพิ่มบัญชีผู้ใช้</b><small>รหัสผ่านต้องมีความยาวอย่างน้อย 12 ตัวอักษร</small></div></div>
+          <div class="form-grid">
+            <label>ชื่อผู้ใช้<input name="username" minlength="3" maxlength="100" pattern="[A-Za-z0-9._-]+" autocomplete="off" required></label>
+            <label>ชื่อ-นามสกุล<input name="fullName" maxlength="255" required></label>
+            <label>รหัสผ่านเริ่มต้น<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+            <label>สิทธิ์<select name="role"><option value="staff">staff</option><option value="admin">admin</option></select></label>
+          </div>
+          <div class="form-actions"><span class="muted">บัญชีและสิทธิ์ถูกจัดเก็บในฐานข้อมูลแอป</span><button class="button primary" type="submit">เพิ่มผู้ใช้</button></div>
+          <p id="adminUsersMessage" class="form-message" aria-live="polite"></p>
+        </form>
+        <div class="panel admin-user-list"><div class="panel-heading"><div><h2>บัญชีผู้ใช้</h2><p>ไม่แสดง password hash</p></div></div>
+          <div class="table-wrap"><table><thead><tr><th>ชื่อผู้ใช้</th><th>ชื่อ-นามสกุล</th><th>สิทธิ์</th><th>สถานะ</th><th>ตั้งรหัสผ่านใหม่</th><th></th></tr></thead><tbody id="adminUsersRows"><tr><td colspan="6" class="loading">เลือกเมนูจัดการผู้ใช้เพื่อโหลดข้อมูล</td></tr></tbody></table></div>
+        </div>
+      </section>
+      </div>
+      <footer class="app-footer"><span>ONAKAE · AKAT HOSPITAL</span><span>Pharmacy workspace <i>·</i> <span id="footerYear"></span></span></footer>
+    </main>
+  </div>
+
+  <dialog id="qrScannerDialog" class="qr-scanner-dialog" aria-labelledby="qrScannerTitle"><header class="qr-scanner-header"><h2 id="qrScannerTitle">สแกน QR เพื่อค้นหา HN</h2><button id="closeQrScannerBtn" class="icon-button" type="button" aria-label="ปิดกล้อง">×</button></header><label id="qrScannerCameraPicker" class="qr-camera-picker" hidden>เลือกกล้อง<select id="qrScannerCameraSelect"></select></label><div class="qr-scanner-frame"><video id="qrScannerVideo" autoplay muted playsinline></video><span class="qr-scanner-target" aria-hidden="true"></span></div><p id="qrScannerMessage" class="qr-scanner-message" role="status" aria-live="polite">กด “สแกน QR” เพื่อเริ่มต้น</p><div class="qr-scanner-actions"><label class="button secondary qr-upload-button" for="qrScannerImageInput">อัปโหลดรูป QR</label><input id="qrScannerImageInput" type="file" accept="image/*" hidden><button id="stopQrScannerBtn" class="button secondary" type="button">ปิดกล้อง</button></div></dialog>
+  <div id="patientModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="patientModalTitle"><div class="modal-backdrop" data-close-modal></div><section class="modal-card patient-modal"><header class="modal-header"><div><span class="eyebrow green">PATIENT PROFILE</span><h2 id="patientModalTitle">ข้อมูลผู้ป่วย</h2></div><button class="icon-button" data-close-modal aria-label="ปิด">×</button></header><div id="patientDetail" class="modal-body"><div class="loading">กำลังโหลดข้อมูล...</div></div></section></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+.admin-user-create {
+  margin-bottom: 16px;
+}
+
+.admin-user-list {
+  overflow: hidden;
+}
+
+.admin-user-list table {
+  min-width: 930px;
+}
+
+.admin-user-list input,
+.admin-user-list select {
+  min-width: 120px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 11px;
+}
+
+.admin-user-list input[name="fullName"] {
+  min-width: 170px;
+}
+
+.admin-user-list input[type="password"] {
+  min-width: 190px;
+}
+
+.admin-user-list .button {
+  min-height: 34px;
+  padding: 7px 11px;
+  font-size: 10px;
+}

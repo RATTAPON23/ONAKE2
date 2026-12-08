@@ -1,0 +1,58 @@
+.table-tools {
+  min-width: 0;
+}
+
+.table-wrap {
+  border-radius: var(--radius-button);
+}
+
+#opdPage .table-wrap,
+#ipdPage .table-wrap {
+  max-height: calc(100vh - 260px);
+}
+
+.result-total {
+  white-space: nowrap;
+}
+
+.patient-link:hover {
+  color: var(--color-highlight);
+}
+
+.badge.neutral {
+  background: var(--color-queue-waiting-bg);
+  color: var(--color-queue-waiting);
+}
+
+.badge.blue-badge {
+  background: var(--color-queue-active-bg);
+  color: var(--color-queue-active);
+}
+
+.allergy-dot {
+  vertical-align: middle;
+}
+
+.patient-results {
+  margin-top: 15px;
+}
+
+.large-search {
+  padding: 7px 9px 7px 14px;
+}
+
+.large-search input {
+  padding: 10px 0;
+}
+
+@media (max-width: 760px) {
+  .table-tools {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  #opdPage .table-wrap,
+  #ipdPage .table-wrap {
+    max-height: none;
+  }
+}

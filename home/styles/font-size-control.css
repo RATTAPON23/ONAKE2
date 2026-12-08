@@ -1,0 +1,209 @@
+:root {
+  --staff-font-scale: 1;
+  font-size: calc(16px * var(--staff-font-scale));
+}
+
+:root[data-staff-font-size="small"] {
+  --staff-font-scale: 0.89;
+}
+
+:root[data-staff-font-size="large"] {
+  --staff-font-scale: 1.17;
+}
+
+body {
+  font-size: 0.875rem;
+}
+
+.staff-font-size-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  font-size: 0.625rem;
+  white-space: nowrap;
+}
+
+.staff-font-size-label {
+  padding: 0 4px;
+}
+
+.staff-font-size-option {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-weight: 700;
+}
+
+.staff-font-size-option[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.staff-font-size-option:hover {
+  background: var(--color-highlight-soft);
+  color: var(--color-primary);
+}
+
+.staff-font-size-option[aria-pressed="true"]:hover {
+  background: var(--color-primary-hover);
+  color: var(--color-on-primary);
+}
+
+.brand-mark { font-size: 1.25rem; }
+.brand b { font-size: 0.9375rem; }
+.brand small { font-size: 0.5rem; }
+.side-section { font-size: 0.5625rem; }
+.nav-link { font-size: 0.75rem; }
+.nav-icon { font-size: 1.0625rem; }
+.nav-count { font-size: 0.625rem; }
+.crumb,
+.today { font-size: 0.625rem; }
+.user-chip b { font-size: 0.6875rem; }
+.user-chip small { font-size: 0.5625rem; }
+.app-footer { font-size: 0.5625rem; }
+
+.tv-audio-toggle [data-tv-audio-icon] { font-size: 1.1875rem; }
+.voice-rate-actions .button { font-size: 0.625rem; }
+.voice-rate-message { font-size: 0.625rem; }
+.button span { font-size: 1.125rem; }
+.icon-button { font-size: 1.3125rem; }
+.small-icon { font-size: 1.0625rem; }
+.panel-heading h2 { font-size: 0.875rem; }
+.panel-heading p,
+.panel-heading .link-button { font-size: 0.625rem; }
+.filter-search input { font-size: 0.6875rem; }
+.result-total { font-size: 0.625rem; }
+thead th { font-size: 0.625rem; }
+tbody td { font-size: 0.6875rem; }
+.row-action { font-size: 1.0625rem; }
+.badge { font-size: 0.625rem; }
+.allergy-dot { font-size: 0.5625rem; }
+.loading,
+.empty-cell,
+.quiet-empty { font-size: 0.6875rem !important; }
+.search-form .search-icon { font-size: 1.25rem; }
+.search-form .button { font-size: 0.6875rem; }
+.result-details b { font-size: 0.75rem; }
+.result-details small { font-size: 0.625rem; }
+.step-num { font-size: 0.8125rem; }
+.form-section-title b { font-size: 0.8125rem; }
+.form-section-title small { font-size: 0.625rem; }
+.form-grid label,
+.login-card label { font-size: 0.6875rem; }
+.form-actions .muted { font-size: 0.625rem; }
+.form-actions .button,
+.form-message { font-size: 0.6875rem; }
+.toggle-field small { font-size: 0.625rem; }
+.notice { font-size: 0.625rem; }
+.modal-header h2 { font-size: 1.125rem; }
+.patient-avatar { font-size: 1.3125rem; }
+.patient-primary h3 { font-size: 1.1875rem; }
+.patient-meta { font-size: 0.625rem; }
+.patient-summary .button { font-size: 0.6875rem; }
+.detail-heading { font-size: 0.6875rem; }
+.detail-heading .muted { font-size: 0.5625rem; }
+.allergy-item,
+.safe-allergy,
+.contact-line,
+.timeline-item b,
+.timeline-item p,
+.appointment-item,
+.drug-row { font-size: 0.625rem; }
+.timeline-item small,
+.appointment-item > span,
+.drug-row small { font-size: 0.5625rem; }
+.appointment-item b { font-size: 0.875rem; }
+.toast { font-size: 0.6875rem; }
+
+.page h1 { font-size: 1.6875rem; }
+.page-title-row p,
+.welcome-row p { font-size: 0.75rem; }
+.welcome-row h1 { font-size: 1.9375rem; }
+.stat-label { font-size: 0.6875rem; }
+.stat-icon { font-size: 1.0625rem; }
+.stat-value { font-size: 1.75rem; }
+.stat-value.small-value { font-size: 1.125rem; }
+.stat-foot { font-size: 0.625rem; }
+.live-tag { font-size: 0.5625rem; }
+.next-call-empty b { font-size: 0.75rem; }
+.next-call-empty > span:last-child,
+.next-call-empty:has(.call-avatar) > span:not(.call-avatar) { font-size: 0.625rem; }
+.empty-ring,
+.call-avatar { font-size: 1.125rem; }
+.call-avatar { font-size: 1.0625rem; }
+.next-call-empty:has(.call-avatar) > b { font-size: 0.9375rem; }
+.queue-number { font-size: 0.75rem; }
+.queue-status-badge { font-size: 0.5625rem; }
+.preview-person b { font-size: 0.6875rem; }
+.preview-person small { font-size: 0.5625rem; }
+.preview-arrow { font-size: 1.0625rem; }
+.call-shortcut .link-button { font-size: 0.625rem; }
+.call-action-row .button { font-size: 0.6875rem; }
+.call-panel .queue-status-badge { font-size: 0.625rem; }
+
+.hn-lookup-form input { font-size: 0.875rem; }
+.hn-lookup-result-main > b { font-size: 0.9375rem; }
+.hn-lookup-result dl { font-size: 0.75rem; }
+.qr-scanner-header h2 { font-size: 1.125rem; }
+.qr-camera-picker { font-size: 0.8125rem; }
+
+@media (max-width: 1024px) {
+  .topbar {
+    flex-wrap: wrap;
+  }
+
+  .topbar > div:first-child,
+  .top-actions {
+    width: 100%;
+  }
+
+  .top-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 760px) {
+  .topbar {
+    min-height: 64px;
+    flex-wrap: wrap;
+  }
+
+  .topbar > div:first-child {
+    flex: 1 1 100px;
+  }
+
+  .top-actions {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .welcome-row h1,
+  .page h1 { font-size: 1.4375rem; }
+
+  .welcome-row > .button,
+  .page-title-row .button { font-size: 0.625rem; }
+
+  .stat-label,
+  .stat-foot { font-size: 0.5625rem; }
+
+  .stat-value { font-size: 1.4375rem; }
+  .stat-value.small-value { font-size: 0.875rem; }
+}
+
+@media (max-width: 420px) {
+  .staff-font-size-label { display: none; }
+
+  .staff-font-size-control { gap: 1px; }
+
+  .staff-font-size-option { padding: 4px 6px; }
+}

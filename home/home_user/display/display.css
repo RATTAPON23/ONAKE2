@@ -1,0 +1,405 @@
+.display-body {
+  min-height: 100vh;
+  background: linear-gradient(145deg, var(--color-primary), var(--color-primary-hover));
+  color: var(--color-on-primary);
+}
+
+.display-shell {
+  display: flex;
+  width: min(1800px, 100%);
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  margin: 0 auto;
+  padding: clamp(14px, 2.4vh, 30px) clamp(28px, 5vw, 92px);
+}
+
+.display-header,
+.display-header-meta {
+  display: flex;
+  align-items: center;
+}
+
+.display-header {
+  justify-content: space-between;
+  gap: var(--space-4);
+  color: var(--color-white-soft);
+}
+
+.display-brand {
+  display: flex;
+  align-items: center;
+  gap: clamp(9px, 1vw, 16px);
+  color: var(--color-on-primary);
+  font-size: clamp(20px, 2.2vw, 34px);
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-decoration: none;
+}
+
+.display-brand .brand-mark {
+  background: var(--color-on-primary);
+  color: var(--color-primary);
+}
+
+.display-brand > span:last-child {
+  padding-left: clamp(10px, 1.3vw, 20px);
+  border-left: 1px solid var(--color-primary-border);
+  color: var(--color-white-soft);
+  font-size: clamp(16px, 1.7vw, 26px);
+  letter-spacing: 1px;
+}
+
+.display-header-meta {
+  justify-content: flex-end;
+  gap: clamp(10px, 1.3vw, 20px);
+}
+
+.display-header time {
+  color: var(--color-white-soft);
+  font-size: clamp(15px, 1.5vw, 23px);
+  text-align: right;
+}
+
+.display-connection {
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  border: 2px solid var(--color-white-soft);
+  border-radius: 50%;
+}
+
+.display-connection.is-online {
+  background: var(--color-queue-done);
+  box-shadow: 0 0 12px var(--color-queue-done);
+}
+
+.display-connection.is-offline {
+  background: var(--color-alert);
+  box-shadow: 0 0 12px var(--color-alert);
+}
+
+.display-welcome {
+  padding: clamp(16px, 2.5vh, 34px) 0 clamp(14px, 1.8vh, 24px);
+  text-align: center;
+}
+
+.display-welcome .eyebrow {
+  color: var(--color-white-soft);
+  font-size: clamp(13px, 1.2vw, 18px);
+}
+
+.display-welcome h1 {
+  margin: 6px 0;
+  color: var(--color-on-primary);
+  font-size: clamp(42px, 5.2vw, 76px);
+  line-height: 1.2;
+}
+
+.display-welcome p {
+  margin: 0;
+  color: var(--color-white-soft);
+  font-size: clamp(16px, 1.7vw, 25px);
+}
+
+.display-calls {
+  display: grid;
+  min-height: clamp(190px, 27vh, 315px);
+  min-height: clamp(190px, 27dvh, 315px);
+  align-content: stretch;
+}
+
+.display-call {
+  display: grid;
+  min-height: 100%;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 25%);
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-primary-border);
+  border-radius: var(--radius-card);
+  background: var(--color-sidebar-active);
+}
+
+.display-call.featured {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-raised);
+}
+
+.display-call.no-channel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.display-call.is-pulsing {
+  animation: display-call-pulse 1.2s ease-out;
+}
+
+@keyframes display-call-pulse {
+  0%, 100% { box-shadow: var(--shadow-raised); }
+  25%, 65% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.32), 0 0 38px rgba(255, 255, 255, 0.65); }
+}
+
+.display-call-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1vh, 14px);
+  padding: clamp(18px, 2.5vw, 40px);
+  text-align: center;
+}
+
+.display-call-main small,
+.display-channel small {
+  display: block;
+  color: var(--color-muted);
+  font-size: clamp(15px, 1.5vw, 23px);
+}
+
+.display-patient-name {
+  width: 100%;
+  margin: 0;
+  color: inherit;
+  font-size: clamp(2.4rem, 4.2vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.display-queue-number {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  padding: 0.3em 0.9em;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-highlight-soft);
+  color: var(--color-primary);
+  line-height: 1.15;
+}
+
+.display-queue-number span {
+  font-size: clamp(16px, 1.5vw, 23px);
+  font-weight: 700;
+}
+
+.display-queue-number strong {
+  font-size: clamp(1.8rem, 2.8vw, 2.8rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.display-call-hint {
+  color: var(--color-muted);
+  font-size: clamp(15px, 1.6vw, 24px);
+}
+
+.display-channel {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-left: 1px solid var(--color-primary-border);
+  background: var(--color-primary-hover);
+}
+
+.featured .display-channel {
+  border-color: var(--color-border);
+  background: var(--color-highlight-soft);
+}
+
+.display-channel b {
+  color: var(--color-on-primary);
+  font-size: clamp(76px, 10vw, 150px);
+  line-height: 1.1;
+}
+
+.featured .display-channel b {
+  color: var(--color-primary);
+}
+
+.display-recent-section {
+  margin-top: clamp(16px, 2.4vh, 28px);
+}
+
+.display-recent-section h2 {
+  margin: 0 0 10px;
+  color: var(--color-on-primary);
+  font-size: clamp(19px, 2vw, 30px);
+}
+
+.display-recent {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1.2vw, 18px);
+}
+
+.display-recent-card {
+  display: flex;
+  min-height: clamp(100px, 15vh, 150px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.display-recent-card span {
+  font-size: clamp(27px, 3vw, 46px);
+  font-weight: 700;
+}
+
+.display-recent-card b {
+  color: var(--color-muted);
+  font-size: clamp(15px, 1.6vw, 24px);
+}
+
+.display-missed {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  margin-top: clamp(14px, 2vh, 24px);
+  padding: 12px 18px;
+  border: 1px solid var(--color-queue-waiting);
+  border-radius: var(--radius-card);
+  background: var(--color-queue-waiting-bg);
+  color: var(--color-text);
+  font-size: clamp(16px, 1.7vw, 25px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.display-recent-section[hidden],
+.display-missed[hidden] {
+  display: none;
+}
+
+.display-empty {
+  display: flex;
+  min-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--color-white-soft);
+  text-align: center;
+}
+
+.display-empty > span {
+  color: var(--color-on-primary);
+  font-size: 42px;
+}
+
+.display-empty b {
+  color: var(--color-on-primary);
+  font-size: clamp(24px, 3vw, 44px);
+}
+
+.display-empty small {
+  color: var(--color-white-soft);
+  font-size: clamp(16px, 1.7vw, 25px);
+}
+
+.display-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: auto;
+  padding-top: clamp(14px, 2vh, 24px);
+  border-top: 1px solid var(--color-primary-border);
+  color: var(--color-white-soft);
+  font-size: clamp(16px, 1.7vw, 25px);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .display-shell {
+    padding: 17px 14px;
+  }
+
+  .display-brand {
+    gap: 7px;
+    font-size: 14px;
+  }
+
+  .display-brand > span:last-child {
+    padding-left: 7px;
+    font-size: 11px;
+  }
+
+  .display-header time {
+    font-size: 11px;
+  }
+
+  .display-connection {
+    width: 9px;
+    height: 9px;
+    flex-basis: 9px;
+  }
+
+  .display-welcome {
+    padding: 32px 0 22px;
+  }
+
+  .display-call {
+    min-height: 190px;
+    grid-template-columns: minmax(0, 1fr) 100px;
+  }
+
+  .display-patient-name {
+    font-size: clamp(1.8rem, 6vw, 2.8rem);
+  }
+
+  .display-queue-number strong {
+    font-size: clamp(1.5rem, 5vw, 2rem);
+  }
+
+  .display-channel b {
+    font-size: 60px;
+  }
+
+  .display-recent {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .display-recent-card {
+    min-height: 96px;
+  }
+
+  .display-footer {
+    gap: 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .display-brand > span:last-child {
+    display: none;
+  }
+
+  .display-footer {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .display-call.is-pulsing {
+    animation: none;
+  }
+}
