@@ -152,6 +152,19 @@ const dashboard = createDashboard({
 });
 refreshDashboardSelection = dashboard.refreshSelection;
 const { loadDashboard } = dashboard;
+const clearDisplayButton = $('#clearDisplayBtn');
+clearDisplayButton.addEventListener('click', async () => {
+  if (!window.confirm('ต้องการเคลียร์รายการคิวทั้งหมดบนหน้าจอ TV หรือไม่? ข้อมูลคิวต้นทางจะไม่ถูกลบ')) return;
+  clearDisplayButton.disabled = true;
+  try {
+    await request('/api/display/clear', { method: 'POST' });
+    toast('เคลียร์รายการบนหน้าจอ TV แล้ว');
+  } catch (error) {
+    toast(`เคลียร์หน้าจอ TV ไม่สำเร็จ: ${error.message}`, 'error');
+  } finally {
+    clearDisplayButton.disabled = false;
+  }
+});
 const callPatient = createCallPatientAction({
   request,
   publishQueueAnnouncement,

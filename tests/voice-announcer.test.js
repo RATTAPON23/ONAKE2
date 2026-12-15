@@ -9,6 +9,8 @@ function installAudioMocks({
   audioContextState = 'running',
   resumeError = null,
   audioPlayError = null,
+  fetchAvailable = true,
+  audioContextAvailable = true,
 } = {}) {
   const originalGlobals = {
     Audio: globalThis.Audio,
@@ -27,6 +29,7 @@ function installAudioMocks({
   const gainEnvelopes = [];
   const pendingWindowTimers = new Set();
   const createdPlayers = [];
+  const createdAudioContexts = [];
   let currentAudioPlayError = audioPlayError;
   let activeAudioCount = 0;
   let maxConcurrentAudioCount = 0;
@@ -96,6 +99,8 @@ function installAudioMocks({
           playbackRate: this.playbackRate,
           defaultPlaybackRate: this.defaultPlaybackRate,
           preservesPitch: this.preservesPitch,
+          mozPreservesPitch: this.mozPreservesPitch,
+          webkitPreservesPitch: this.webkitPreservesPitch,
         });
       }
       this.endTimer = setTimeout(() => {
@@ -114,10 +119,12 @@ function installAudioMocks({
       this.state = audioContextState;
       this.currentTime = 1;
       this.destination = {};
+      createdAudioContexts.push(this);
     }
 
     resume() {
       audioContextResumeCount += 1;
+      events.push('context:resume');
       if (resumeError) return Promise.reject(resumeError);
       this.state = 'running';
       return Promise.resolve();
@@ -180,11 +187,12 @@ function installAudioMocks({
     }
   }
 
-  globalThis.window = {
+  const windowMock = {
     clearTimeout: trackedClearTimeout,
     setTimeout: trackedSetTimeout,
-    AudioContext: MockAudioContext,
   };
+  if (audioContextAvailable) windowMock.AudioContext = MockAudioContext;
+  globalThis.window = windowMock;
   globalThis.speechSynthesis = {
     cancel() {
       speechSynthesisCancelCount += 1;
@@ -195,27 +203,36 @@ function installAudioMocks({
   globalThis.Audio = MockAudio;
   globalThis.URL = {
     createObjectURL: blob => blob.source || 'silent-audio-unlock',
-    revokeObjectURL() {},
+    revokeObjectURL: url => events.push(`revoke:${url}`),
   };
   globalThis.fetch = async url => {
     events.push(`fetch:${url}`);
     if (String(url).startsWith('/audio/')) {
+      const source = `asset:${url}`;
       return {
         ok: true,
-        blob: async () => ({ size: 1200, source: `asset:${url}` }),
+        blob: async () => {
+          events.push(`blob:${url}`);
+          return { size: 1200, source };
+        },
       };
     }
     if (String(url).startsWith('/api/display/tts?')) {
       const text = new URLSearchParams(String(url).split('?')[1]).get('text');
       ttsRequests.push(text);
       if (failOnlineTts) return { ok: false, status: 503 };
+      const source = `tts:${text}`;
       return {
         ok: true,
-        blob: async () => ({ size: 1200, source: `tts:${text}` }),
+        blob: async () => {
+          events.push(`blob:${url}`);
+          return { size: 1200, source };
+        },
       };
     }
     throw new Error(`Unexpected fetch URL: ${url}`);
   };
+  if (!fetchAvailable) delete globalThis.fetch;
 
   return {
     playedSources,
@@ -228,6 +245,8 @@ function installAudioMocks({
     createdPlayers,
     get pendingWindowTimerCount() { return pendingWindowTimers.size; },
     get maxConcurrentAudioCount() { return maxConcurrentAudioCount; },
+    get audioContextCount() { return createdAudioContexts.length; },
+    get latestAudioContext() { return createdAudioContexts[createdAudioContexts.length - 1]; },
     get audioPauseCount() { return audioPauseCount; },
     get speechSynthesisCancelCount() { return speechSynthesisCancelCount; },
     get audioContextResumeCount() { return audioContextResumeCount; },
@@ -264,6 +283,175 @@ test('plays the synthesized hospital two-tone chime before offline speech', asyn
     assert.ok(Math.abs(mocks.gainEnvelopes[2][0].time - mocks.gainEnvelopes[0][0].time - 0.48) < 0.000001);
     assert.ok(Math.abs(mocks.gainEnvelopes[2][2].time - mocks.gainEnvelopes[0][0].time - 1.3) < 0.000001);
     assert.ok(mocks.gainEnvelopes[1][1].value < mocks.gainEnvelopes[0][1].value);
+  } finally {
+    mocks.restore();
+  }
+});
+
+test('fetches offline MP3 clips as Blob URLs and preserves pitch at 1.10x', async () => {
+  const mocks = installAudioMocks();
+  const createdBlobUrls = [];
+
+  globalThis.URL.createObjectURL = blob => {
+    const blobUrl = `blob:${blob.source}`;
+    createdBlobUrls.push(blobUrl);
+    return blobUrl;
+  };
+
+  try {
+    const announcer = createQueueAnnouncer();
+
+    assert.equal(await announcer.announce('001', '1'), true);
+    assert.deepEqual(mocks.playedSources, [
+      'blob:asset:/audio/invite.mp3',
+      'blob:asset:/audio/0.mp3',
+      'blob:asset:/audio/0.mp3',
+      'blob:asset:/audio/1.mp3',
+      'blob:asset:/audio/counter.mp3',
+      'blob:asset:/audio/1.mp3',
+      'blob:asset:/audio/ending.mp3',
+    ]);
+    assert.equal(mocks.events.filter(event => event.startsWith('blob:/audio/')).length, 7);
+    assert.equal(mocks.events.filter(event => event.startsWith('arraybuffer:')).length, 0);
+    assert.equal(createdBlobUrls.length, 7);
+    assert.ok(mocks.playbackSettings.every(setting => (
+      setting.playbackRate === 1.1
+      && setting.defaultPlaybackRate === 1.1
+      && setting.preservesPitch === true
+      && setting.mozPreservesPitch === true
+      && setting.webkitPreservesPitch === true
+    )));
+    assert.deepEqual(
+      mocks.events.filter(event => event.startsWith('revoke:blob:')),
+      createdBlobUrls.map(blobUrl => `revoke:${blobUrl}`),
+    );
+  } finally {
+    mocks.restore();
+  }
+});
+
+test('fetches and plays online TTS MP3 through a pitch-preserving Blob URL', async () => {
+  const mocks = installAudioMocks();
+  const createdBlobUrls = [];
+
+  globalThis.URL.createObjectURL = blob => {
+    const blobUrl = `blob:${blob.source}`;
+    createdBlobUrls.push(blobUrl);
+    return blobUrl;
+  };
+
+  try {
+    const announcer = createQueueAnnouncer();
+
+    assert.equal(await announcer.announce('D001', '2'), true);
+    assert.deepEqual(mocks.ttsRequests, ['ขอเชิญหมายเลข ดี ศูนย์ ศูนย์ หนึ่ง ที่ช่องรับยา 2 ค่ะ']);
+    assert.equal(mocks.events.filter(event => event.startsWith('blob:/api/display/tts?')).length, 1);
+    assert.deepEqual(mocks.playedSources, [
+      'blob:tts:ขอเชิญหมายเลข ดี ศูนย์ ศูนย์ หนึ่ง ที่ช่องรับยา 2 ค่ะ',
+    ]);
+    assert.equal(createdBlobUrls.length, 1);
+    assert.deepEqual(mocks.playbackSettings, [{
+      playbackRate: 1.1,
+      defaultPlaybackRate: 1.1,
+      preservesPitch: true,
+      mozPreservesPitch: true,
+      webkitPreservesPitch: true,
+    }]);
+    assert.ok(mocks.events.includes(`revoke:${createdBlobUrls[0]}`));
+  } finally {
+    mocks.restore();
+  }
+});
+
+test('reuses one AudioContext for the chime and recreates it if closed', async () => {
+  const mocks = installAudioMocks({ audioContextState: 'suspended' });
+
+  try {
+    const announcer = createQueueAnnouncer();
+
+    assert.equal(await announcer.announce('654', '1'), true);
+    assert.equal(mocks.audioContextCount, 1);
+    assert.equal(mocks.audioContextResumeCount, 1);
+    assert.ok(mocks.playbackSettings.every(setting => setting.preservesPitch === true));
+
+    mocks.latestAudioContext.state = 'closed';
+    assert.equal(await announcer.announce('321', ''), true);
+    assert.equal(mocks.audioContextCount, 2);
+  } finally {
+    mocks.restore();
+  }
+});
+
+test('stops HTML audio playback and revokes its Blob URL without continuing clips', async () => {
+  const mocks = installAudioMocks({ audioDurationMs: 250 });
+  const createdBlobUrls = [];
+
+  try {
+    globalThis.URL.createObjectURL = blob => {
+      const blobUrl = `blob:${blob.source}`;
+      createdBlobUrls.push(blobUrl);
+      return blobUrl;
+    };
+    const announcer = createQueueAnnouncer();
+    const playback = announcer.announce('987', '9');
+    for (let attempt = 0; attempt < 500 && mocks.playedSources.length === 0; attempt += 1) {
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+
+    assert.equal(createdBlobUrls.length, 1);
+    assert.equal(mocks.playedSources.length, 1);
+    announcer.stop();
+
+    assert.equal(await playback, false);
+    assert.equal(mocks.playedSources.length, 1);
+    assert.ok(mocks.events.includes('revoke:blob:asset:/audio/invite.mp3'));
+    assert.equal(mocks.pendingWindowTimerCount, 0);
+  } finally {
+    mocks.restore();
+  }
+});
+
+test('falls back to HTML audio when fetch is unavailable', async () => {
+  const mocks = installAudioMocks({ fetchAvailable: false });
+
+  try {
+    const announcer = createQueueAnnouncer();
+
+    assert.equal(await announcer.announce('002', ''), true);
+    assert.deepEqual(mocks.playedSources, [
+      '/audio/invite.mp3',
+      '/audio/0.mp3',
+      '/audio/0.mp3',
+      '/audio/2.mp3',
+      '/audio/ending.mp3',
+    ]);
+  } finally {
+    mocks.restore();
+  }
+});
+
+test('plays fetched Blob URLs when AudioContext is unavailable', async () => {
+  const mocks = installAudioMocks({ audioContextAvailable: false });
+  const createdBlobUrls = [];
+
+  try {
+    globalThis.URL.createObjectURL = blob => {
+      const blobUrl = `blob:${blob.source}`;
+      createdBlobUrls.push(blobUrl);
+      return blobUrl;
+    };
+    const announcer = createQueueAnnouncer();
+
+    assert.equal(await announcer.announce('001', ''), true);
+    assert.deepEqual(mocks.playedSources, [
+      'blob:asset:/audio/invite.mp3',
+      'blob:asset:/audio/0.mp3',
+      'blob:asset:/audio/0.mp3',
+      'blob:asset:/audio/1.mp3',
+      'blob:asset:/audio/ending.mp3',
+    ]);
+    assert.equal(createdBlobUrls.length, 5);
+    assert.equal(mocks.events.filter(event => event.startsWith('revoke:blob:')).length, 5);
   } finally {
     mocks.restore();
   }
@@ -350,7 +538,8 @@ test('rings first and plays the original female offline clips for numeric queues
 
   try {
     const announcer = createQueueAnnouncer();
-    announcer.setRate(1.25);
+    assert.equal(announcer.setRate(1.25), 1.1);
+    assert.equal(announcer.getRate(), 1.1);
     assert.equal(await announcer.test('001', '1'), true);
 
     assert.deepEqual(mocks.playedSources, [
@@ -364,9 +553,11 @@ test('rings first and plays the original female offline clips for numeric queues
     ]);
     assert.equal(mocks.createdPlayers.length, 1);
     assert.ok(mocks.playbackSettings.every(setting => (
-      setting.playbackRate === 1.2
-      && setting.defaultPlaybackRate === 1.2
+      setting.playbackRate === 1.1
+      && setting.defaultPlaybackRate === 1.1
       && setting.preservesPitch === true
+      && setting.mozPreservesPitch === true
+      && setting.webkitPreservesPitch === true
     )));
     assert.deepEqual(mocks.ttsRequests, []);
     assert.ok(mocks.events.indexOf('chime:start:659.25') < mocks.events.indexOf('fetch:/audio/invite.mp3'));
@@ -570,7 +761,7 @@ test('rings first then uses one full-phrase online TTS request for D001', async 
 
   try {
     const announcer = createQueueAnnouncer();
-    announcer.setRate(0.9);
+    assert.equal(announcer.setRate(0.9), 1.1);
     assert.equal(await announcer.announce('D001', '2'), true);
 
     assert.deepEqual(mocks.ttsRequests, ['ขอเชิญหมายเลข ดี ศูนย์ ศูนย์ หนึ่ง ที่ช่องรับยา 2 ค่ะ']);
@@ -578,7 +769,13 @@ test('rings first then uses one full-phrase online TTS request for D001', async 
       'tts:ขอเชิญหมายเลข ดี ศูนย์ ศูนย์ หนึ่ง ที่ช่องรับยา 2 ค่ะ',
     ]);
     assert.deepEqual(mocks.playbackSettings, [
-      { playbackRate: 1.2, defaultPlaybackRate: 1.2, preservesPitch: true },
+      {
+        playbackRate: 1.1,
+        defaultPlaybackRate: 1.1,
+        preservesPitch: true,
+        mozPreservesPitch: true,
+        webkitPreservesPitch: true,
+      },
     ]);
     const ttsFetchIndex = mocks.events.findIndex(event => event.startsWith('fetch:/api/display/tts?'));
     assert.ok(mocks.events.indexOf('chime:start:659.25') < ttsFetchIndex);

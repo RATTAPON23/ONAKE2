@@ -35,6 +35,30 @@ test('propagates app database failures instead of returning a success-shaped emp
   }), error => error === missingTableError);
 });
 
+test('repairs mojibake in HOSxP patient names before returning queue rows', async () => {
+  const originalName = 'นางสาวสมใจ ใจดี';
+  const mojibakeName = Buffer.from(originalName, 'utf8').toString('latin1');
+  const rows = await loadOpdQueue({
+    demoMode: false,
+    hosQuery: async () => [{ vn: 'SYNTHETIC-VN', patientName: mojibakeName }],
+    appQuery: async sql => (sql.includes('FROM rx_queue_workflow') ? [] : []),
+  });
+
+  assert.equal(rows[0].patientName, originalName);
+});
+
+test('decodes HOSxP Thai names returned as Latin-1 TIS-620 bytes', async () => {
+  const tis620Bytes = Uint8Array.from([0xb9, 0xd2, 0xc2, 0xca, 0xc1, 0xaa, 0xd2, 0xc2]);
+  const tis620Value = String.fromCharCode(...tis620Bytes);
+  const rows = await loadOpdQueue({
+    demoMode: false,
+    hosQuery: async () => [{ vn: 'SYNTH-VN', patientName: tis620Value }],
+    appQuery: async () => [],
+  });
+
+  assert.equal(rows[0].patientName, 'นายสมชาย');
+});
+
 test('does not access either database in demo mode', async () => {
   const rows = await loadOpdQueue({
     demoMode: true,

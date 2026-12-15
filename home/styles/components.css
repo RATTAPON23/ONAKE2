@@ -91,30 +91,6 @@
   background: var(--color-surface-muted);
 }
 
-.voice-rate-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.voice-rate-actions .button {
-  min-height: 34px;
-  flex: 1 1 75px;
-  padding: 6px 9px;
-  font-size: 10px;
-}
-
-.voice-rate-actions .voice-rate-test {
-  flex-basis: 100%;
-}
-
-.voice-rate-message {
-  min-height: 1em;
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 10px;
-}
-
 .button span {
   font-size: 18px;
   line-height: 1;

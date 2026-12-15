@@ -21,6 +21,7 @@ import { fetchQueueTtsAudio, isAllowedQueueTtsText } from './services/queueTts.j
 import { DEFAULT_VOICE_RATE, normalizeVoiceRate, parseVoiceRate } from './home/home_user/display/voice-rate.js';
 import { normalizeVoiceEnabled, parseVoiceEnabled } from './home/home_user/display/voice-audio.js';
 import { createRequestDeduplicator } from './services/requestDeduplicator.js';
+import { createDisplayQueueRouter, loadDisplayQueue } from './services/displayQueue.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -142,6 +143,7 @@ const demoPeople = [
 ];
 const demoIpd = [{ an: 'DEMO-A001', vn: 'DEMO-V101', hn: 'DEMO101', regdate: bangkokDate(), regtime: '08:00:00', ward: 'DEMO', wardName: 'หอผู้ป่วยทดสอบ', patientName: 'ผู้ป่วยในทดสอบ', drugallergy: '', informtel: '' }];
 const demoCalls = [];
+let demoDisplayClearThroughSeq = 0;
 const demoQueueStatuses = new Map();
 const demoCallRevisions = new Map();
 const demoDispensing = [];
@@ -656,31 +658,27 @@ app.get('/api/display/stream', (_req, res) => {
   res.on('close', cleanup);
   res.on('error', cleanup);
 });
+app.use('/api/display', createDisplayQueueRouter({
+  appQuery,
+  asyncRoute,
+  demoMode,
+  onDemoClear: () => { demoDisplayClearThroughSeq = announcementSeq; },
+  onCleared: () => publishDisplayStreamEvent(
+    `event: display-clear\ndata: ${JSON.stringify(currentDisplayState())}\n\n`,
+  ),
+}));
 app.get('/api/display', asyncRoute(async (_req, res) => {
-  if (demoMode) return res.json({
-    ...currentDisplayState(),
-    calls: demoCalls.map((call) => createDisplayCallState({
-    patientName: call.ptname_call,
-    calltime: call.calltime,
-    lastCalledAt: call.lastCalledAt,
-    calledAt: call.calledAt,
-    channel: call.call_chanel,
-    queueNumber: call.queueNumber,
-    callRevision: call.callRevision,
-    announcementId: call.announcementId,
-    })),
+  const queue = await loadDisplayQueue({
+    appQuery,
+    hosQuery: hosPool ? hosQuery : null,
+    addQueueNumbers,
+    today: bangkokDate(),
+    demoMode,
+    demoCalls,
+    demoClearThroughSeq: demoDisplayClearThroughSeq,
+    projectCall: createDisplayCallState,
   });
-  const rows = await appQuery(`SELECT COALESCE(NULLIF(c.ptname_call, ''), d.ptname) AS patientName,
-      d.calltime, d.chanel AS channel, c.vn, c.calltime AS lastCalledAt, c.calltime AS calledAt,
-      q.call_revision AS callRevision
-    FROM rx_tv_display d LEFT JOIN rx_call_ptname c ON c.hn=d.hn
-    LEFT JOIN rx_queue_workflow q ON q.vn=c.vn
-    ORDER BY d.calltime DESC LIMIT 100`);
-  const enriched = await addQueueNumbers(rows);
-  res.json({
-    ...currentDisplayState(),
-    calls: enriched.map(createDisplayCallState),
-  });
+  res.json({ ...currentDisplayState(), ...queue });
 }));
 app.delete('/api/display/:channel', requireAuth, asyncRoute(async (req, res) => {
   if (demoMode) {

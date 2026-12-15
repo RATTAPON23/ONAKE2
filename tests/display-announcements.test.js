@@ -30,7 +30,7 @@ test('creates a masked, non-identifying announcement ID that changes on recall',
     announcementId: 'call-101',
   });
 
-  assert.equal(first.patientName, 'นาย สม*** กนก****');
+  assert.equal(first.patientName, 'นายสม**** กน****');
   assert.equal(first.announcementId, 'call-100');
   assert.equal(first.announcementIdIsServerIssued, true);
   assert.notEqual(first.announcementId, recalled.announcementId);

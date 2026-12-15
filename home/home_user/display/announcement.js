@@ -1,7 +1,7 @@
-import { normalizeVoiceRate, readStoredVoiceRate } from './voice-rate.js';
 import { normalizeVoiceEnabled, readStoredVoiceEnabled } from './voice-audio.js';
 
 const AUDIO_ROOT = '/audio/';
+const SPEECH_PLAYBACK_RATE = 1.1;
 const TTS_WORD_SEPARATOR = ' , ';
 const CHIME_GAP_MS = 180;
 const CHIME_DURATION_MS = 1320;
@@ -208,9 +208,14 @@ export function buildOfflinePlaylist(queueNumber, channel) {
 }
 
 function getAudioContext() {
-  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  const browserWindow = globalThis.window;
+  const AudioContextConstructor = browserWindow?.AudioContext || browserWindow?.webkitAudioContext;
   if (!AudioContextConstructor) return null;
-  if (!audioContext || audioContextConstructor !== AudioContextConstructor) {
+  if (
+    !audioContext
+    || audioContext.state === 'closed'
+    || audioContextConstructor !== AudioContextConstructor
+  ) {
     audioContext = new AudioContextConstructor();
     audioContextConstructor = AudioContextConstructor;
   }
@@ -294,10 +299,12 @@ function wait(milliseconds, run) {
 }
 
 async function fetchAudioAsset(filename) {
-  const response = await fetch(`${AUDIO_ROOT}${encodeURIComponent(filename)}`, { cache: 'force-cache' });
+  const url = `${AUDIO_ROOT}${encodeURIComponent(filename)}`;
+  if (typeof globalThis.fetch !== 'function') return { url };
+  const response = await fetch(url, { cache: 'force-cache' });
   if (!response.ok) return null;
   const blob = await response.blob();
-  return blob.size ? blob : null;
+  return blob.size ? { blob } : null;
 }
 
 async function loadOfflinePlaylist(playlist) {
@@ -424,14 +431,15 @@ function unlockHtmlAudio() {
   }
 }
 
-function playAudioBlob(blob, playbackRate, run, setCancel, filename = 'tts.mp3') {
+function playHtmlAudio(sourceUrl, playbackRate, run, setCancel, filename = 'tts.mp3') {
   if (activeAudioCancel) stopActiveAudio();
   else playbackGeneration += 1;
   run.generation = playbackGeneration;
   const audioGeneration = run.generation;
   return new Promise((resolve, reject) => {
-    const source = URL.createObjectURL(blob);
     const player = getSharedAudio();
+    const objectUrl = typeof sourceUrl === 'string' ? '' : URL.createObjectURL(sourceUrl);
+    const source = objectUrl || sourceUrl;
     player.pause();
     player.currentTime = 0;
     player.onended = null;
@@ -443,7 +451,8 @@ function playAudioBlob(blob, playbackRate, run, setCancel, filename = 'tts.mp3')
     player.defaultPlaybackRate = playbackRate;
     player.playbackRate = playbackRate;
     player.preservesPitch = true;
-    if ('webkitPreservesPitch' in player) player.webkitPreservesPitch = true;
+    player.mozPreservesPitch = true;
+    player.webkitPreservesPitch = true;
     let settled = false;
     const cleanup = () => {
       window.clearTimeout(timeout);
@@ -456,7 +465,7 @@ function playAudioBlob(blob, playbackRate, run, setCancel, filename = 'tts.mp3')
       } catch (error) {
         console.warn('[queue-audio] Could not clear the active audio source', error);
       }
-      URL.revokeObjectURL(source);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       setCancel(null);
       if (activeAudio === player) {
         activeAudio = null;
@@ -499,6 +508,13 @@ function playAudioBlob(blob, playbackRate, run, setCancel, filename = 'tts.mp3')
       finish(error);
     }
   });
+}
+
+async function playAudioAsset(asset, playbackRate, run, setCancel, filename = 'tts.mp3') {
+  if (run.generation !== playbackGeneration) throw new Error('ยกเลิกเสียงประกาศแล้ว');
+  const source = asset?.blob || asset?.url;
+  if (!source) throw new Error(`ไม่พบข้อมูลเสียง: ${filename}`);
+  return playHtmlAudio(source, playbackRate, run, setCancel, filename);
 }
 
 async function playHospitalChime(run) {
@@ -556,17 +572,18 @@ async function playHospitalChime(run) {
 }
 
 async function fetchTtsAudio(text, setCancel) {
+  const url = `/api/display/tts?${new URLSearchParams({ text })}`;
+  if (typeof globalThis.fetch !== 'function') return { url };
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 6500);
   const cancelFetch = () => controller.abort();
   setCancel(cancelFetch);
   try {
-    const query = new URLSearchParams({ text });
-    const response = await fetch(`/api/display/tts?${query}`, { cache: 'no-store', signal: controller.signal });
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
     if (!response.ok) throw new Error(`TTS HTTP ${response.status}`);
     const blob = await response.blob();
     if (!blob.size) throw new Error('TTS returned empty audio');
-    return blob;
+    return { blob };
   } finally {
     window.clearTimeout(timeout);
     setCancel(null);
@@ -579,7 +596,7 @@ export function createQueueAnnouncer(onStatus = () => {}) {
   let busy = false;
   let activeRun = null;
   let cancelCurrent = null;
-  let rate = readStoredVoiceRate();
+  let rate = SPEECH_PLAYBACK_RATE;
 
   function report(message, error = false, blocked = false, details = {}) {
     onStatus({ enabled, message, error, blocked, ...details });
@@ -599,9 +616,9 @@ export function createQueueAnnouncer(onStatus = () => {}) {
 
   async function playQueueTts(text, run) {
     report(`กำลังอ่านออกเสียง: ${text}`, false, false, { speaking: true, text });
-    const blob = await fetchTtsAudio(text, cancel => setRunCancel(run, cancel));
+    const audio = await fetchTtsAudio(text, cancel => setRunCancel(run, cancel));
     if (run.generation !== playbackGeneration) throw new Error('ยกเลิกเสียงประกาศแล้ว');
-    await playAudioBlob(blob, rate, run, cancel => setRunCancel(run, cancel));
+    await playAudioAsset(audio, rate, run, cancel => setRunCancel(run, cancel));
     return 'เสียงหญิงไทยหลัก (Google TTS)';
   }
 
@@ -620,7 +637,7 @@ export function createQueueAnnouncer(onStatus = () => {}) {
     for (let index = 0; index < playlist.length; index += 1) {
       if (run.generation !== playbackGeneration) throw new Error('ยกเลิกเสียงประกาศแล้ว');
       const filename = playlist[index];
-      await playAudioBlob(
+      await playAudioAsset(
         offline.files.get(filename),
         rate,
         run,
@@ -689,6 +706,10 @@ export function createQueueAnnouncer(onStatus = () => {}) {
         entry.resolve(false);
         return;
       }
+      console.warn('[queue-audio] Announcement playback failed', {
+        queueNumber: entry.queueNumber,
+        error,
+      });
       report(error.message || 'เล่นเสียงประกาศไม่สำเร็จ', true, error?.name === 'NotAllowedError');
       entry.reject(error);
     }).finally(() => {
@@ -730,7 +751,7 @@ export function createQueueAnnouncer(onStatus = () => {}) {
       console.warn('[queue-audio] Could not create AudioContext while unlocking audio', error);
       return Promise.resolve(false);
     }
-    const contextUnlock = context ? resumeAudioContext(context) : Promise.resolve(false);
+    const contextUnlock = context ? resumeAudioContext(context) : Promise.resolve(true);
     const htmlAudioUnlock = unlockHtmlAudio();
     return Promise.all([contextUnlock, htmlAudioUnlock]).then(([contextUnlocked, htmlAudioUnlocked]) => {
       const unlocked = contextUnlocked && htmlAudioUnlocked;
@@ -800,8 +821,8 @@ export function createQueueAnnouncer(onStatus = () => {}) {
     return enqueue(queueNumber, channel, false, announcementId, true);
   }
 
-  function setRate(value) {
-    rate = normalizeVoiceRate(value);
+  function setRate() {
+    rate = SPEECH_PLAYBACK_RATE;
     return rate;
   }
 

@@ -1,11 +1,8 @@
-import { createQueueAnnouncer } from './announcement.js';
 import { listenForVoiceBlocked, listenForVoiceEnabled, publishVoiceEnabled } from './announcement-channel.js';
 import { normalizeVoiceEnabled, readStoredVoiceEnabled, storeVoiceEnabled } from './voice-audio.js';
 
 export function initializeVoiceRateControls({ request, toast }) {
-  const roots = [...document.querySelectorAll('[data-voice-controls]')];
   const audioToggles = [...document.querySelectorAll('[data-tv-audio-toggle]')];
-  const announcer = createQueueAnnouncer();
   let audioEnabled = readStoredVoiceEnabled();
   let audioSaveChain = Promise.resolve();
 
@@ -47,22 +44,6 @@ export function initializeVoiceRateControls({ request, toast }) {
     }
     return audioEnabled;
   }
-
-  roots.forEach(root => {
-    root.addEventListener('click', event => {
-      if (!event.target.closest('[data-voice-rate-test]')) return;
-      const status = root.querySelector('[data-voice-message]');
-      if (status) status.textContent = 'กำลังทดสอบเสียงคิว...';
-      announcer.test('001', '1')
-        .then(played => {
-          if (status) status.textContent = played ? 'ทดสอบเสียงสำเร็จ' : 'เบราว์เซอร์ไม่อนุญาตให้เล่นเสียง';
-        })
-        .catch(error => {
-          if (status) status.textContent = `ทดสอบเสียงไม่สำเร็จ: ${error.message}`;
-          toast(`ทดสอบเสียงไม่สำเร็จ: ${error.message}`, 'error');
-        });
-    });
-  });
 
   listenForVoiceEnabled(value => setAudioEnabled(value, { broadcast: false, persist: false, save: false }));
   listenForVoiceBlocked(message => toast(message, 'error'));

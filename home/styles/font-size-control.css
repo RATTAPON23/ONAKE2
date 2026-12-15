@@ -72,8 +72,6 @@ body {
 .app-footer { font-size: 0.5625rem; }
 
 .tv-audio-toggle [data-tv-audio-icon] { font-size: 1.1875rem; }
-.voice-rate-actions .button { font-size: 0.625rem; }
-.voice-rate-message { font-size: 0.625rem; }
 .button span { font-size: 1.125rem; }
 .icon-button { font-size: 1.3125rem; }
 .small-icon { font-size: 1.0625rem; }

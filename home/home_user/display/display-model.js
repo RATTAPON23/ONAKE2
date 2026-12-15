@@ -22,19 +22,76 @@ function firstCallValue(call, fields) {
   return '';
 }
 
+function normalizePatientName(value) {
+  const lines = String(value ?? '')
+    .split(/\r\n?|\n/u)
+    .map(line => line.trim())
+    .filter(Boolean);
+  return [...new Set(lines)].join(' ');
+}
+
 export function normalizeQueueCall(call) {
   const queueNumber = String(firstCallValue(call, ['queueNumber', 'queue_no', 'code', 'queue']))
     .trim()
     .toUpperCase()
     .replace(/[\s-]+/g, '');
   const channelText = String(firstCallValue(call, [
-    'counterNumber', 'counter', 'channel', 'servicePoint', 'service_point', 'counter_no',
+    'counterNumber', 'counter', 'channel', 'chanel', 'call_chanel', 'servicePoint', 'service_point', 'counter_no',
   ])).trim();
   const channelNumber = Number(channelText.match(/\d+/)?.[0] || 0);
   const channel = Number.isInteger(channelNumber) && channelNumber >= 1 && channelNumber <= 99
     ? String(channelNumber)
     : '';
-  return { ...call, queueNumber, channel };
+  const rawPatientName = firstCallValue(call, ['patientName', 'patient_name', 'ptname']);
+  return {
+    ...call,
+    queueNumber,
+    channel,
+    ...(rawPatientName ? { patientName: normalizePatientName(rawPatientName) } : {}),
+  };
+}
+
+export function orderDisplayCalls(calls) {
+  if (!Array.isArray(calls)) return [];
+  return calls
+    .map((call, index) => ({ call, index }))
+    .sort((left, right) => {
+      const leftSeq = Number(left.call?.announcementSeq);
+      const rightSeq = Number(right.call?.announcementSeq);
+      const sameSession = left.call?.serverSessionId
+        && left.call.serverSessionId === right.call?.serverSessionId;
+      if (sameSession && Number.isFinite(leftSeq) && Number.isFinite(rightSeq) && leftSeq !== rightSeq) {
+        return rightSeq - leftSeq;
+      }
+
+      const leftTime = Date.parse(String(firstCallValue(left.call, ['lastCalledAt', 'calledAt', 'updatedAt'])));
+      const rightTime = Date.parse(String(firstCallValue(right.call, ['lastCalledAt', 'calledAt', 'updatedAt'])));
+      if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) {
+        return rightTime - leftTime;
+      }
+      return left.index - right.index;
+    })
+    .map(item => item.call);
+}
+
+export function getBangkokDateKey(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Bangkok',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+export function isCallFromBangkokDate(call, dateKey = getBangkokDateKey()) {
+  const timestamp = String(firstCallValue(call, ['lastCalledAt', 'calledAt', 'calltime'])).trim();
+  const localDate = timestamp.match(/^(\d{4}-\d{2}-\d{2})(?:\s|T|$)/u);
+  if (!localDate) return false;
+  if (!/[zZ]|[+-]\d{2}:?\d{2}$/u.test(timestamp)) return localDate[1] === dateKey;
+  const parsedDate = new Date(timestamp);
+  return !Number.isNaN(parsedDate.getTime()) && getBangkokDateKey(parsedDate) === dateKey;
 }
 
 export function queueSignature(call) {

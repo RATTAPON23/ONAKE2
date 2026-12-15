@@ -28,7 +28,7 @@ flowchart LR
 1. เจ้าหน้าที่เข้าสู่ระบบผ่าน `/api/auth/login`; บัญชีระบบ `admin`/`staff` เข้าผ่าน `/api/auth/app-login` และตรวจ hash จาก `users` ใน app database
 2. หน้าภาพรวมโหลดคิว OPD/IPD และคิวเรียกถัดไป
 3. การเปิดข้อมูลผู้ป่วยอ่านข้อมูลหลัก, allergy, visit, appointment และสถานะ IPD จาก HOSxP
-4. การเรียกคิวเขียน `rx_call_ptname`, `rx_tv_display` และสถานะ workflow ลงฐานข้อมูลระบบเรียกคิวผ่าน App DB pool; การพัก/เสร็จสิ้นลบคิวออกจากจอแต่เก็บสถานะไว้ในฐานข้อมูลนี้. หน้าแสดงผลสาธารณะอ่าน `/api/display` ซึ่งคืน `{ serverSessionId, announcementSeq, calls }`, ปกปิดชื่อใน Backend และคืนเฉพาะฟิลด์ที่จำเป็นต่อจอ
+4. การเรียกคิวเขียน `rx_call_ptname`, `rx_tv_display` และสถานะ workflow ลงฐานข้อมูลระบบเรียกคิวผ่าน App DB pool; การพัก/เสร็จสิ้นลบคิวออกจากจอแต่เก็บสถานะไว้ในฐานข้อมูลนี้. หน้าแสดงผลสาธารณะอ่าน `/api/display` ซึ่งคืน `{ serverSessionId, announcementSeq, current, recent, calls }`; `current` เป็นคิวล่าสุดและ `recent` มีคิวก่อนหน้าไม่เกิน 4 คิว โดยเลือกเฉพาะรายการที่เรียกในวันปัจจุบันตามเวลาไทยและปกปิดชื่อใน Backend. หากชื่อใน App DB เสียหาย ระบบพยายามอ่านชื่อที่ถูกต้องจาก HOSxP แล้วซ่อมเฉพาะข้อมูลชื่อใน App DB. เจ้าหน้าที่ใช้ `POST /api/display/clear` เพื่อล้างเฉพาะ `rx_tv_display` ใน App DB และแจ้งจอผ่าน SSE; ไม่ลบข้อมูลจาก HOSxP หรือประวัติการเรียกคิว
 5. การยืนยันจ่ายยาเขียน `rx_disp_time` ใน app database; Med Error เขียน `rx_med_error_report`
 6. การแก้ไขวิธีใช้ยาส่ง `UPDATE opitemrece` ไป HOSxP ผ่าน `/api/prescriptions/usage`
 
@@ -41,12 +41,12 @@ flowchart LR
 | Settings | `GET/PUT /api/settings` | การตั้งค่า workstation, channel และ printer; admin เท่านั้น |
 | Queue | `GET /api/queue/opd`, `GET /api/queue/ipd`, `PATCH /api/queue/status` | คิว OPD/IPD และสถานะ waiting/called/hold/completed |
 | Patient | `GET /api/patients/search`, `GET /api/patients/:hn`, `GET /api/patients/:hn/prescriptions/:vn` | ค้นหาและอ่านข้อมูล/รายการยา |
-| Calls/display | `GET/POST /api/calls`, `GET/POST /api/calls/next`, `DELETE /api/calls/:hn`, `GET /api/display`, `GET /api/display/stream`, `GET /api/display/settings`, `PUT /api/settings/voice-rate`, `PUT /api/settings` (audio toggle only for authenticated staff), `DELETE /api/display/:channel` | การเรียกคิว ประกาศเหตุการณ์ และส่งข้อมูลเสียงไปยังจอ โดยความเร็วเสียงพูดกำหนดคงที่ 1.20x |
+| Calls/display | `GET/POST /api/calls`, `GET/POST /api/calls/next`, `DELETE /api/calls/:hn`, `GET /api/display`, `GET /api/display/stream`, `GET /api/display/settings`, `POST /api/display/clear`, `PUT /api/settings/voice-rate`, `PUT /api/settings` (audio toggle only for authenticated staff), `DELETE /api/display/:channel` | การเรียกคิว ประกาศเหตุการณ์ ล้างรายการบนจอ TV (ต้องเข้าสู่ระบบ) และส่งข้อมูลเสียงไปยังจอ โดยความเร็วเสียงพูดกำหนดคงที่ 1.20x |
 | Dispensing / safety | `GET/POST /api/dispensing`, `POST /api/med-errors` | บันทึกและอ่านเวลาจ่ายยา, บันทึก Med Error |
 | Drug data | `GET /api/drugs`, `GET /api/drug-usage`, `PUT /api/prescriptions/usage` | ค้นหายา/วิธีใช้และแก้ข้อมูลวิธีใช้ใน HOSxP |
 | Other | `GET /api/youtube` | คืน video ID จาก app database หรือค่า fallback |
 
-รายละเอียด route อยู่ใน `server.js`; route คิวและผู้ป่วยจำกัดด้วย session login ส่วน settings และ user management จำกัด role `admin` ยกเว้น `PUT /api/settings` ที่รับเฉพาะ `{ voiceEnabled }` สำหรับผู้ใช้ที่ login แล้ว. `PUT /api/settings/voice-rate` คงไว้เพื่อรองรับโปรแกรมรุ่นเดิม แต่ค่าความเร็วที่ส่งมาจะไม่เปลี่ยนค่าคงที่ 1.20x. `GET /api/display`, `GET /api/display/stream` และ `GET /api/display/settings` เปิดให้จอโดยไม่ต้อง login; display payload ผ่าน `services/nameMasker.js` และไม่คืน HN, VN, เบอร์โทร หรือข้อมูลยา/วินิจฉัย. ID ประกาศถูกสร้างใหม่ต่อการเรียกและเก็บใน app database เพื่อให้ SSE กับ polling อ้างถึงเหตุการณ์เดียวกัน; `serverSessionId` และ `announcementSeq` เพิ่ม sequence gate สำหรับ dedupe ระหว่าง transport และข้ามแท็บ โดยไม่เพิ่มลำดับจาก GET หรือ SSE heartbeat.
+รายละเอียด route อยู่ใน `server.js`; route คิวและผู้ป่วยจำกัดด้วย session login ส่วน settings และ user management จำกัด role `admin` ยกเว้น `PUT /api/settings` ที่รับเฉพาะ `{ voiceEnabled }` สำหรับผู้ใช้ที่ login แล้ว. `POST /api/display/clear` ต้องมี session login และลบเฉพาะแถวใน `rx_tv_display` ผ่าน App DB pool. `PUT /api/settings/voice-rate` คงไว้เพื่อรองรับโปรแกรมรุ่นเดิม แต่ค่าความเร็วที่ส่งมาจะไม่เปลี่ยนค่าคงที่ 1.20x. `GET /api/display`, `GET /api/display/stream` และ `GET /api/display/settings` เปิดให้จอโดยไม่ต้อง login; display payload ผ่าน `services/nameMasker.js` และไม่คืน HN, VN, เบอร์โทร หรือข้อมูลยา/วินิจฉัย. ID ประกาศถูกสร้างใหม่ต่อการเรียกและเก็บใน app database เพื่อให้ SSE กับ polling อ้างถึงเหตุการณ์เดียวกัน; `serverSessionId` และ `announcementSeq` เพิ่ม sequence gate สำหรับ dedupe ระหว่าง transport และข้ามแท็บ โดยไม่เพิ่มลำดับจาก GET หรือ SSE heartbeat.
 
 ## โครงสร้างฐานข้อมูล
 

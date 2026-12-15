@@ -1,25 +1,54 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { maskPatientData } from '../services/nameMasker.js';
+import { maskPatientData, normalizePatientName } from '../services/nameMasker.js';
 
 test('masks short and medium Thai names by grapheme length', () => {
-  assert.equal(maskPatientData({ patientName: 'ดี' }).patientName, 'ดี');
+  assert.equal(maskPatientData({ patientName: 'ดี' }).patientName, 'ดี****');
   assert.equal(maskPatientData({ patientName: 'Al' }).patientName, 'A*');
-  assert.equal(maskPatientData({ patientName: 'หนึ่ง' }).patientName, 'หนึ่*');
-  assert.equal(maskPatientData({ patientName: 'ใจดี' }).patientName, 'ใจ*');
-  assert.equal(maskPatientData({ patientName: 'สมชาย' }).patientName, 'สม***');
+  assert.equal(maskPatientData({ patientName: 'หนึ่ง' }).patientName, 'หนึ่****');
+  assert.equal(maskPatientData({ patientName: 'ใจดี' }).patientName, 'ใจ****');
+  assert.equal(maskPatientData({ patientName: 'สมชาย' }).patientName, 'สม****');
   assert.equal(maskPatientData({ patientName: 'Oliver' }).patientName, 'Ol****');
-  assert.equal(maskPatientData({ patientName: 'กนกวรรณ' }).patientName, 'กนก****');
+  assert.equal(maskPatientData({ patientName: 'กนกวรรณ' }).patientName, 'กน****');
 });
 
 test('keeps Thai combining marks together when masking long names', () => {
-  assert.equal(maskPatientData({ patientName: 'รัตนไพบูลย์' }).patientName, 'รัตน*****');
+  const maskedName = maskPatientData({ patientName: 'รัตนไพบูลย์' }).patientName;
+  assert.equal((maskedName.match(/\*/gu) || []).length, 4);
+  assert.doesNotMatch(maskedName, /\uFFFD/u);
+});
+
+test('repairs UTF-8 Thai names misread as Latin-1 or Windows-874 before masking', () => {
+  const original = 'นายสมชาย ใจดี';
+  const latin1Mojibake = Buffer.from(original, 'utf8').toString('latin1');
+  const windows874Mojibake = new TextDecoder('windows-874').decode(Buffer.from(original, 'utf8'));
+  const tis620Bytes = Uint8Array.from([0xb9, 0xd2, 0xc2, 0xca, 0xc1, 0xaa, 0xd2, 0xc2]);
+  const tis620Mojibake = String.fromCharCode(...tis620Bytes);
+
+  assert.equal(normalizePatientName(latin1Mojibake), original);
+  assert.equal(normalizePatientName(windows874Mojibake), original);
+  assert.equal(normalizePatientName(tis620Mojibake), 'นายสมชาย');
+  assert.equal(
+    maskPatientData({ patientName: latin1Mojibake }).patientName,
+    maskPatientData({ patientName: original }).patientName,
+  );
+  assert.doesNotMatch(maskPatientData({ patientName: windows874Mojibake }).patientName, /\uFFFD/u);
+  assert.equal(normalizePatientName('เธอ'), 'เธอ');
+  assert.equal(
+    maskPatientData({ patientName: 'นาย\uFFFD\u0001สมชาย\uFFFD \u0099ใจดี' }).patientName,
+    'นายสม**** ใจ****',
+  );
+});
+
+test('masks long Thai name parts with four asterisks', () => {
+  const maskedName = maskPatientData({ patientName: 'ก'.repeat(30) }).patientName;
+  assert.equal((maskedName.match(/\*/gu) || []).length, 4);
 });
 
 test('preserves supported prefixes and masks every name component independently', () => {
   assert.equal(
     maskPatientData({ patientName: 'นางสาว ใจดี รัตนไพบูลย์' }).patientName,
-    'นางสาว ใจ* รัตน*****',
+    'นางสาวใจ**** รัต****',
   );
   assert.equal(
     maskPatientData({ patientName: 'Mr. Alexandra Mary Robertson' }).patientName,
@@ -27,7 +56,7 @@ test('preserves supported prefixes and masks every name component independently'
   );
   assert.equal(
     maskPatientData({ pname: 'น.ส.', fname: 'สมชาย', lname: 'กนกวรรณ' }).patientName,
-    'น.ส. สม*** กนก****',
+    'น.ส.สม**** กน****',
   );
 });
 

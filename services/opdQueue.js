@@ -1,4 +1,9 @@
 import { addQueueStatuses, QUEUE_STATUSES } from './queueWorkflow.js';
+import { normalizePatientName } from './nameMasker.js';
+
+function normalizeOpdPerson(person) {
+  return { ...person, patientName: normalizePatientName(person.patientName) };
+}
 
 export async function loadOpdQueue({
   demoMode,
@@ -10,7 +15,7 @@ export async function loadOpdQueue({
 }) {
   if (demoMode) {
     return demoPeople.map(person => ({
-      ...person,
+      ...normalizeOpdPerson(person),
       queueStatus: demoQueueStatuses.get(person.vn)
         || (demoCalls.some(call => call.vn === person.vn) ? QUEUE_STATUSES.CALLED : QUEUE_STATUSES.WAITING),
     }));
@@ -25,7 +30,10 @@ export async function loadOpdQueue({
   if (!rows.length) return [];
 
   const visitNumbers = [...new Set(rows.map(row => String(row.vn ?? '').trim().slice(0, 100)).filter(Boolean))];
-  if (!visitNumbers.length) return rows.map(row => ({ ...row, queueStatus: QUEUE_STATUSES.WAITING }));
+  if (!visitNumbers.length) return rows.map(row => ({
+    ...normalizeOpdPerson(row),
+    queueStatus: QUEUE_STATUSES.WAITING,
+  }));
 
   const placeholders = visitNumbers.map(() => '?').join(', ');
   const [workflowRows, activeCalls] = await Promise.all([
@@ -33,5 +41,5 @@ export async function loadOpdQueue({
     appQuery(`SELECT vn FROM rx_call_ptname WHERE calltime>=CURDATE() AND calltime<DATE_ADD(CURDATE(), INTERVAL 1 DAY)
       AND vn IN (${placeholders})`, visitNumbers),
   ]);
-  return addQueueStatuses(rows, workflowRows, activeCalls);
+  return addQueueStatuses(rows.map(normalizeOpdPerson), workflowRows, activeCalls);
 }

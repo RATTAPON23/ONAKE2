@@ -1,6 +1,14 @@
 import { createQueueAnnouncer } from '/home/home_user/display/announcement.js';
 import { listenForQueueAnnouncements, listenForVoiceEnabled, publishVoiceBlocked } from '/home/home_user/display/announcement-channel.js';
-import { getMissedCalls, normalizeQueueCall, queueSignature, selectRecentCalls } from '/home/home_user/display/display-model.js';
+import {
+  getBangkokDateKey,
+  getMissedCalls,
+  isCallFromBangkokDate,
+  normalizeQueueCall,
+  orderDisplayCalls,
+  queueSignature,
+  selectRecentCalls,
+} from '/home/home_user/display/display-model.js';
 import {
   createCrossTabSequencePlayer,
   createDisplaySequenceGate,
@@ -27,6 +35,10 @@ let listenersInitialized = false;
 let displayBaselineReady = false;
 let pendingDisplayUpdates = [];
 let updateInProgress = false;
+let displayDateKey = getBangkokDateKey();
+let displayClearRevision = 0;
+let pendingDisplayPlaybackCount = 0;
+let activeAnnouncementCount = 0;
 let displayStorage;
 try {
   displayStorage = globalThis.localStorage;
@@ -69,6 +81,15 @@ const announcer = createQueueAnnouncer(status => {
 });
 announcer.setRate(DEFAULT_VOICE_RATE);
 
+async function announceWithTracking(...args) {
+  activeAnnouncementCount += 1;
+  try {
+    return await announcer.announce(...args);
+  } finally {
+    activeAnnouncementCount -= 1;
+  }
+}
+
 function removeAudioUnlockListeners() {
   document.removeEventListener('pointerdown', handleAudioUnlockGesture);
   document.removeEventListener('keydown', handleAudioUnlockGesture);
@@ -79,7 +100,7 @@ async function replayPendingAnnouncement() {
   if (!pending || !voiceEnabled) return;
   pendingAudioUnlockAnnouncement = null;
   try {
-    const played = await announcer.announce(
+    const played = await announceWithTracking(
       pending.queueNumber,
       pending.channel,
       `${pending.serverSessionId}:${pending.announcementSeq}`,
@@ -130,7 +151,7 @@ const displaySequenceGate = createDisplaySequenceGate({
     });
     let played;
     try {
-      played = await announcer.announce(
+      played = await announceWithTracking(
         state.queueNumber,
         state.channel,
         `${state.serverSessionId}:${seq}`,
@@ -168,19 +189,45 @@ function callKey(call) {
   return String(call.announcementId || call.announcement_id || [
     call.lastCalledAt || call.updatedAt, call.callRevision || call.recallCount, call.calltime,
     call.queueNumber || call.queue_no || call.code || call.queue,
-    call.channel || call.counterNumber || call.counter || call.servicePoint || call.service_point,
+    call.channel || call.counterNumber || call.counter || call.chanel || call.call_chanel || call.servicePoint || call.service_point,
   ].map(value => String(value ?? '')).join('|'));
 }
 
-function handleDisplayUpdate(state, source) {
+async function handleDisplayUpdate(state, source) {
   if (!displayBaselineReady && source !== 'Polling baseline') {
     pendingDisplayUpdates.push({ state, source });
-    return Promise.resolve(false);
+    return false;
   }
-  return displaySequenceGate.handleDisplayUpdate(state, source).catch(error => {
+  pendingDisplayPlaybackCount += 1;
+  try {
+    return await displaySequenceGate.handleDisplayUpdate(state, source);
+  } catch (error) {
     console.error('[DISPLAY-AUDIO] Could not process display update', { source, error });
     return false;
-  });
+  } finally {
+    pendingDisplayPlaybackCount -= 1;
+  }
+}
+
+function clearDisplayState() {
+  latestAnnouncement = null;
+  displayedCalls = [];
+  pendingAudioUnlockAnnouncement = null;
+  currentRenderedCallKey = null;
+  lastDisplayedQueueSignature = null;
+  document.querySelector('#displayCalls').innerHTML = '<div class="display-empty"><span>◷</span><b>ยังไม่มีคิวที่กำลังเรียก</b></div>';
+  renderRecentCalls([]);
+  renderMissedCalls([]);
+}
+
+function refreshBangkokDate() {
+  const nextDateKey = getBangkokDateKey();
+  if (nextDateKey === displayDateKey) return false;
+  displayDateKey = nextDateKey;
+  displayClearRevision += 1;
+  pendingDisplayUpdates = [];
+  clearDisplayState();
+  return true;
 }
 
 function receiveAnnouncement(call, source = 'BroadcastChannel') {
@@ -188,6 +235,8 @@ function receiveAnnouncement(call, source = 'BroadcastChannel') {
     console.error('[TV Voice] Received incomplete queue announcement', call);
     return;
   }
+  refreshBangkokDate();
+  if (!isCallFromBangkokDate(call, displayDateKey)) return;
   const normalizedCall = normalizeQueueCall(call);
   if (!normalizedCall.queueNumber) {
     console.error('[TV Voice] Received queue announcement without a queue number', call);
@@ -247,6 +296,11 @@ function connectAnnouncementStream() {
       console.error('อ่านสถานะเสียงจาก stream ไม่สำเร็จ', error);
     }
   });
+  stream.addEventListener('display-clear', () => {
+    displayClearRevision += 1;
+    pendingDisplayUpdates = [];
+    clearDisplayState();
+  });
 }
 
 function applyVoiceEnabled(value) {
@@ -276,10 +330,10 @@ function renderCurrentCall(call, shouldPulse) {
   const root = document.querySelector('#displayCalls');
   if (!call) {
     lastDisplayedQueueSignature = null;
-    if (currentRenderedCallKey !== null) {
-      root.innerHTML = '<div class="display-empty"><span>◷</span><b>ยินดีต้อนรับ</b><small>รอเรียกคิวถัดไป</small></div>';
-      currentRenderedCallKey = null;
+    if (currentRenderedCallKey !== null || !root.querySelector('.display-empty')) {
+      root.innerHTML = '<div class="display-empty"><span>◷</span><b>ยังไม่มีคิวที่กำลังเรียก</b></div>';
     }
+    currentRenderedCallKey = null;
     return;
   }
   const signature = queueSignature(call);
@@ -320,19 +374,27 @@ function renderMissedCalls(calls) {
 }
 
 async function update() {
+  refreshBangkokDate();
   if (updateInProgress) return;
   updateInProgress = true;
+  let requestRevision = displayClearRevision;
   try {
     const response = await fetch('/api/display', { cache: 'no-store' });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const snapshot = await response.json();
-    if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.calls)) {
+    if (requestRevision !== displayClearRevision) return;
+    const snapshotCalls = Array.isArray(snapshot?.recent)
+      ? [snapshot.current, ...snapshot.recent].filter(Boolean)
+      : snapshot?.calls;
+    if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshotCalls)) {
       throw new Error('ข้อมูลคิวไม่ถูกต้อง');
     }
     const serverSessionId = String(snapshot.serverSessionId || '');
     const announcementSeq = Number(snapshot.announcementSeq) || 0;
     if (!serverSessionId) throw new Error('ไม่พบ serverSessionId ของหน้าจอคิว');
-    const normalizedCalls = snapshot.calls.map(normalizeQueueCall);
+    const normalizedCalls = orderDisplayCalls(snapshotCalls
+      .filter(call => isCallFromBangkokDate(call, displayDateKey))
+      .map(normalizeQueueCall));
     setConnectionStatus(true);
     displayedCalls = callsWithLatestAnnouncement(normalizedCalls);
     renderCurrentCall(displayedCalls[0] || null, false);
@@ -367,6 +429,7 @@ async function update() {
       }
     }
   } catch (error) {
+    if (requestRevision !== displayClearRevision) return;
     document.querySelector('#displayCalls').innerHTML = '<div class="display-empty"><span>⌁</span><b>กำลังเชื่อมต่อระบบ</b><small>ไม่สามารถโหลดข้อมูลคิวได้</small></div>';
     currentRenderedCallKey = null;
     renderRecentCalls([]);
@@ -380,6 +443,7 @@ async function update() {
 function initializeDisplay() {
   if (listenersInitialized) return;
   listenersInitialized = true;
+  clearDisplayState();
   listenForCrossTabStop({
     channel: displayAudioChannel,
     storage: displayStorage,
@@ -394,9 +458,31 @@ function initializeDisplay() {
   loadVoiceSettings();
   update();
   setInterval(update, 1000);
+  scheduleDisplayReload();
+}
+
+function scheduleDisplayReload() {
+  const reloadAt = Date.now() + 4 * 60 * 60 * 1000;
+  const checkReload = () => {
+    const remaining = reloadAt - Date.now();
+    if (remaining > 0) {
+      setTimeout(checkReload, remaining);
+      return;
+    }
+    if (activeAnnouncementCount > 0 || pendingDisplayPlaybackCount > 0) {
+      setTimeout(checkReload, 15000);
+      return;
+    }
+    window.location.reload();
+  };
+  setTimeout(checkReload, 4 * 60 * 60 * 1000);
 }
 
 if (!globalThis.navigator?.locks?.request) {
   console.warn('[DISPLAY-AUDIO] Web Locks API unavailable; using localStorage claim fallback');
 }
-initializeDisplay();
+if (document.readyState !== 'complete') {
+  document.addEventListener('DOMContentLoaded', initializeDisplay, { once: true });
+} else {
+  initializeDisplay();
+}
